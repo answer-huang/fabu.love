@@ -8,9 +8,23 @@
       <!--暂无发布版本提示-->
       <div class="no-version-wrapper" v-if="noPublishedVersion">
         <div class="no-version-card">
+          <div class="merged-platform-tabs" v-if="mergedApp">
+            <button type="button" class="tab-btn active">
+              <i :class="getPlatformIconClass(platformStr)"></i>
+              <span>{{ getPlatformName(platformStr) }}</span>
+            </button>
+            <button type="button" class="tab-btn" @click="goToMergedApp">
+              <i :class="getPlatformIconClass(mergedApp.platform)"></i>
+              <span>{{ getPlatformName(mergedApp.platform) }}</span>
+            </button>
+          </div>
           <img v-if="appBaseData && appBaseData.icon" class="no-version-icon" :src="getIconUrl()" alt="">
           <p v-if="appBaseData && appBaseData.appName" class="no-version-appname">{{ appBaseData.appName }}</p>
           <p class="no-version-text">暂无任何发布版本</p>
+          <div class="merged-qrcode-switch" v-if="mergedApp" style="margin-top: 16px;" @click="goToMergedApp">
+            <i :class="getPlatformIconClass(mergedApp.platform)"></i>
+            <span>前往下载 {{ getPlatformName(mergedApp.platform) }} 版</span>
+          </div>
         </div>
       </div>
       <!--中间-->
@@ -18,19 +32,29 @@
         <div :class="getLeftClass()">
           <!--手机上查看-->
           <div v-show="isPhone">
-            <p>手机</p>
             <phoneWrapper
               :appBaseData="appBaseData"
               :appVersionInfo="appVersionInfo"
               :platformStr="platformStr"
+              :mergedApp="mergedApp"
               @clickDownLoadBtn="clickDownLoadBtn"
+              @switchMergedApp="goToMergedApp"
             ></phoneWrapper>
           </div>
 
           <!--pc上查看-->
           <div class="pcWrapper" v-show="!isPhone">
-            <p>33333333</p>
-            <img class="appicon" :src="getIconUrl()" alt="">
+            <div class="merged-platform-tabs" v-if="mergedApp">
+              <button type="button" class="tab-btn active">
+                <i :class="getPlatformIconClass(platformStr)"></i>
+                <span>{{ getPlatformName(platformStr) }}</span>
+              </button>
+              <button type="button" class="tab-btn" @click="goToMergedApp">
+                <i :class="getPlatformIconClass(mergedApp.platform)"></i>
+                <span>{{ getPlatformName(mergedApp.platform) }}</span>
+              </button>
+            </div>
+            <img class="appicon" :class="{ 'has-merged-tabs': mergedApp }" :src="getIconUrl()" alt="">
             <p class="title">{{this.appBaseData.appName}}</p>
             <div class="info">
               <p v-if="this.appVersionInfo.versionStr" class="desc">版本：{{this.appVersionInfo.versionStr}}({{this.appVersionInfo.versionCode}})</p>
@@ -55,6 +79,10 @@
           <vue-qr class="qrcodeImg" :text="downloadUrl" :margin="20"></vue-qr>
           <p class="codetips">请扫描二维码下载APP</p>
           <p class="platform">适用于{{getPlatformName(this.platformStr)}}系统</p>
+          <div class="merged-qrcode-switch" v-if="mergedApp" @click="goToMergedApp">
+            <i :class="getPlatformIconClass(mergedApp.platform)"></i>
+            <span>切换至 {{ getPlatformName(mergedApp.platform) }} 版二维码</span>
+          </div>
         </div>
 
         <div v-if="history.length !== 0" class="history-versions">
@@ -95,6 +123,7 @@
         versionArr: [],
         appVersionInfo: {},
         appBaseData: null,
+        mergedApp: null,
         downloadUrl: '',
         platformStr: '',
         pwd: '',
@@ -105,16 +134,24 @@
         noPublishedVersion: false
       }
     },
+    watch: {
+      '$route.params.id': {
+        handler(newId, oldId) {
+          if (newId && newId !== oldId) {
+            this.getAppInfo(newId)
+          }
+        }
+      }
+    },
     computed: {
       isIos() {
         var u = navigator.userAgent
-        //Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36
-        var isiOS = !!u.match(/\(i[^;]+;( U;)? CPU.+Mac OS X/)
+        var isiOS = !!u.match(/\(i[^;]+;( U;)? CPU.+Mac OS X/) || /iPhone|iPad|iPod/i.test(u)
         return isiOS
       },
       isAndroid() {
         var u = navigator.userAgent
-        var isAndroid = !!(u.match(/(Android)\s+([\d.]+)/))
+        var isAndroid = !!(u.match(/(Android)\s+([\d.]+)/)) || /Android/i.test(u)
         return isAndroid
       },
       isHarmony() {
@@ -171,73 +208,133 @@
       },
       getAppInfo(shortUrl) {
         AppResourceApi.getAppInfoByShortUrl(shortUrl).then((res) => {
-          if (!res.data || !res.data.version) {
-            this.appBaseData = res.data ? res.data.app : null
-            this.noPublishedVersion = true
+          if (!res.data || !res.data.app) {
+            this.$message.error('应用不存在')
             return
           }
+          this.appBaseData = res.data.app
+          this.mergedApp = res.data.mergedApp || null
+          this.platformStr = res.data.app.platform
+          this.downloadUrl = `${window.origin}/${this.appBaseData.shortUrl}`
+
+          // 尽早进行平台匹配和关联应用自动跳转
+          if (this.checkPlatformAndRedirect()) {
+            return
+          }
+
+          if (!res.data.version) {
+            this.noPublishedVersion = true
+            this.appVersionInfo = {}
+            this.history = []
+            return
+          }
+
           this.noPublishedVersion = false
           this.appVersionInfo = res.data.version
-          this.appBaseData = res.data.app
           this.history = res.data.history || []
           let releaseDate = new Date(this.appVersionInfo.uploadAt)
-          this.downloadUrl = `${window.origin}${this.$route.fullPath}`
-          this.platformStr = res.data.app.platform
           this.appVersionInfo.createDateStr = releaseDate.toFormat()
           if (this.appBaseData.installPwd === 1) {
             this.installWithPwd = true
           } else {
             this.installWithPwd = false
           }
-
-          // 检查平台匹配和合并应用跳转
-          this.checkPlatformAndRedirect()
-
         }, reject => {
           this.$message.error('服务器错误')
         })
       },
       checkPlatformAndRedirect() {
-        // 如果 mergedId 未配置，不做任何操作
-        if (!this.appBaseData.mergedId) {
-          return
+        if (!this.appBaseData) {
+          return false
         }
 
-        if(!this.isIos && !this.isAndroid && !this.isHarmony) {
-          return
+        // 仅在存在关联应用（或设置了 mergedId）且在移动设备时进行跳转
+        if (!this.appBaseData.mergedId && !this.mergedApp) {
+          return false
         }
 
-        // 如果当前设备是 iOS，但当前应用不是 iOS
-        if (this.isIos && this.appBaseData.platform !== 'ios') {
-          this.redirectToMergedApp()
-          return
+        // 如果 URL 带有 noredirect 参数，说明用户主动要求查看当前平台，不自动跳转
+        const query = this.$route.query || {}
+        if (query.noredirect === '1' || query.noredirect === 'true' || query.skipRedirect === 'true') {
+          return false
         }
 
-        // 如果当前设备是 HarmonyOS，但当前应用不是 harmony
-        if (this.isHarmony && this.appBaseData.platform !== 'harmony') {
-          this.redirectToMergedApp()
-          return
+        // 仅在移动设备上进行自动平台跳转
+        if (!this.isPhone) {
+          return false
         }
 
-        // 如果当前设备是 Android，且当前应用不是 android
-        if (this.isAndroid && !this.isHarmony && this.appBaseData.platform !== 'android') {
-          this.redirectToMergedApp()
-          return
+        let visitorPlatform = null
+        if (this.isIos) {
+          visitorPlatform = 'ios'
+        } else if (this.isHarmony) {
+          visitorPlatform = 'harmony'
+        } else if (this.isAndroid) {
+          visitorPlatform = 'android'
+        }
+
+        if (!visitorPlatform) {
+          return false
+        }
+
+        // 当前应用平台已与访问者设备平台一致，无需跳转
+        if (this.appBaseData.platform === visitorPlatform) {
+          return false
+        }
+
+        // 1. 如果接口已返回关联应用且其平台匹配当前设备，直接执行跳转
+        if (this.mergedApp && this.mergedApp.shortUrl) {
+          if (this.mergedApp.platform === visitorPlatform) {
+            this.redirectToMergedApp(this.mergedApp.shortUrl)
+            return true
+          }
+        }
+
+        // 2. 兜底逻辑：若 mergedApp 未直接带出平台或未加载，异步查询目标应用信息
+        const targetId = this.appBaseData.mergedId || (this.mergedApp && this.mergedApp._id)
+        if (targetId) {
+          AppResourceApi.getAppById(targetId).then((res) => {
+            if (res.success && res.data && res.data.shortUrl) {
+              if (!res.data.platform || res.data.platform === visitorPlatform) {
+                this.redirectToMergedApp(res.data.shortUrl)
+              }
+            }
+          }, reject => {
+            console.error('获取合并应用信息失败', reject)
+          })
+          return true
+        }
+
+        return false
+      },
+      redirectToMergedApp(shortUrl) {
+        if (!shortUrl) return
+        const targetUrl = `/${shortUrl}`
+        if (this.$router) {
+          this.$router.replace(targetUrl).catch(() => {
+            window.location.replace(targetUrl)
+          })
+        } else {
+          window.location.replace(targetUrl)
         }
       },
-      redirectToMergedApp() {
-        // 获取 mergedId 对应 app 的信息
-        AppResourceApi.getAppById(this.appBaseData.mergedId).then((res) => {
-          if (res.success && res.data && res.data.shortUrl) {
-            // 跳转到对应的 app
-            window.location.href = res.data.shortUrl
-          }
-        }, reject => {
-          console.error('获取合并应用信息失败', reject)
-        })
+      goToMergedApp() {
+        if (!this.mergedApp || !this.mergedApp.shortUrl) return
+        // 手动切换时携带 noredirect=1，防止被目标页面的设备检测自动重定向跳回
+        const targetUrl = `/${this.mergedApp.shortUrl}?noredirect=1`
+        if (this.$router) {
+          this.$router.push(targetUrl).catch(() => {
+            window.location.href = targetUrl
+          })
+        } else {
+          window.location.href = targetUrl
+        }
       },
       getIconUrl() {
-        return `${this.axios.defaults.baseURL}${this.appBaseData.icon}`
+        if (this.appBaseData && this.appBaseData.icon) {
+          return `${this.axios.defaults.baseURL}${this.appBaseData.icon}`
+        }
+        return ''
       },
       getPlatformIconClass(platform) {
         if (platform === 'ios') {
@@ -472,11 +569,53 @@
     height: auto;
   }
 
+  .merged-platform-tabs {
+    display: inline-flex;
+    align-items: center;
+    background: #edf0f5;
+    border-radius: 20px;
+    padding: 3px;
+    margin-top: 100px;
+    margin-bottom: 20px;
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px;
+      border: none;
+      border-radius: 17px;
+      background: transparent;
+      font-size: 13px;
+      font-weight: 500;
+      color: #606266;
+      cursor: pointer;
+      transition: all 0.25s ease;
+
+      i {
+        font-size: 14px;
+      }
+
+      &.active {
+        background: #6477F2;
+        color: #fff;
+        box-shadow: 0 2px 6px rgba(100, 119, 242, 0.35);
+      }
+
+      &:not(.active):hover {
+        color: #6477F2;
+      }
+    }
+  }
+
   .pcWrapper .appicon {
     width: 126px;
     height: 126px;
     border-radius: 15px;
     margin-top: 160px;
+  }
+  .pcWrapper .appicon.has-merged-tabs {
+    margin-top: 0;
   }
   .previewapp-wrapper .title {
     color: #354052;
@@ -555,6 +694,35 @@
     left: 60px;
     top: 400px;
     position: absolute;
+  }
+
+  .preview-mobilewrapper .merged-qrcode-switch {
+    position: absolute;
+    top: 430px;
+    left: 20px;
+    width: 175px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 10px;
+    border-radius: 14px;
+    background: rgba(100, 119, 242, 0.08);
+    color: #6477F2;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: rgba(100, 119, 242, 0.16);
+      transform: translateY(-1px);
+    }
+
+    i {
+      font-size: 13px;
+    }
   }
 
   /*手机样式*/

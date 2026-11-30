@@ -143,6 +143,8 @@ module.exports = class AppRouter {
         }
         await Version.deleteMany({ appId: app.id })
         await App.deleteOne({ _id: app.id })
+        // 清理其他应用对已删除应用的关联
+        await App.updateMany({ mergedId: app.id }, { $set: { mergedId: '' } })
         ctx.body = responseWrapper(true, "应用已删除")
     }
 
@@ -297,6 +299,35 @@ module.exports = class AppRouter {
         if (!app) {
             throw new Error("应用不存在或您没有权限执行该操作")
         }
+
+        // 处理双向关联应用 (mergedId)
+        if (body.mergedId !== undefined) {
+            var oldMergedId = app.mergedId
+            var newMergedId = body.mergedId
+
+            if (newMergedId) {
+                var targetApp = await App.findById(newMergedId)
+                if (targetApp) {
+                    // 如果当前应用之前关联了其他应用，清除旧应用的反向关联
+                    if (oldMergedId && oldMergedId.toString() !== newMergedId.toString()) {
+                        await App.updateOne({ _id: oldMergedId, mergedId: id }, { $set: { mergedId: '' } })
+                    }
+                    // 如果目标应用之前关联了其他应用，清除那个其他应用的反向关联
+                    if (targetApp.mergedId && targetApp.mergedId.toString() !== id.toString()) {
+                        await App.updateOne({ _id: targetApp.mergedId, mergedId: newMergedId }, { $set: { mergedId: '' } })
+                    }
+                    // 建立双向关联：目标应用也关联当前应用
+                    await App.findByIdAndUpdate(newMergedId, { $set: { mergedId: id } })
+                }
+            } else {
+                // 取消关联：清除双向关联
+                if (oldMergedId) {
+                    await App.updateOne({ _id: oldMergedId, mergedId: id }, { $set: { mergedId: '' } })
+                }
+                await App.updateMany({ mergedId: id }, { $set: { mergedId: '' } })
+            }
+        }
+
         await App.findByIdAndUpdate(id, body)
         ctx.body = responseWrapper(true, "应用设置已更新")
     }
@@ -452,7 +483,12 @@ module.exports = class AppRouter {
         if (!app) {
             throw new Error("应用不存在")
         }
-        ctx.body = responseWrapper({ shortUrl: app.shortUrl })
+        ctx.body = responseWrapper({
+            shortUrl: app.shortUrl,
+            platform: app.platform,
+            appName: app.appName,
+            icon: app.icon
+        })
     }
 
     @request('get', '/api/app/{appShortUrl}')
@@ -502,7 +538,28 @@ module.exports = class AppRouter {
             history = await Version.find({ appId: app.id }).sort({ uploadAt: -1 }).limit(50)
         }
 
-        ctx.body = responseWrapper({ 'app': app, 'version': version || null, history })
+        // 查出关联应用信息
+        let mergedApp = null
+        if (app.mergedId) {
+            var targetApp = await App.findById(app.mergedId)
+            if (targetApp) {
+                var targetVersion = null
+                if (targetApp.releaseVersionId) {
+                    targetVersion = await Version.findById(targetApp.releaseVersionId)
+                }
+                mergedApp = {
+                    _id: targetApp._id,
+                    appName: targetApp.appName,
+                    platform: targetApp.platform,
+                    shortUrl: targetApp.shortUrl,
+                    icon: targetApp.icon,
+                    bundleId: targetApp.bundleId,
+                    version: targetVersion || null
+                }
+            }
+        }
+
+        ctx.body = responseWrapper({ 'app': app, 'version': version || null, history, 'mergedApp': mergedApp })
     }
 
     @request('post', '/api/app/{appId}/{versionId}')
