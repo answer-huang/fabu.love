@@ -45,7 +45,7 @@ module.exports = class MessageRouter {
   @tag
   static async markMessageRead(ctx, next) {
     let user = ctx.state.user.data;
-    let result = await Message.update({ receiver: user._id ,status:'unread'},{
+    let result = await Message.updateMany({ receiver: user._id, status: 'unread' }, {
         status: "hasread"
     });
     ctx.body = responseWrapper(true,'所有消息已标记已读');

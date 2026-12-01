@@ -84,12 +84,20 @@ module.exports = class TeamRouter {
     static async dissolveTeam(ctx, next) {
         const { id } = ctx.validatedParams;
         var user = ctx.state.user.data;
-        var team = await Team.findOne({ '_id': id, 'members.username': user.username, 'members.role': 'owner' });
+        var team = await Team.findOne({
+            _id: id,
+            members: {
+                $elemMatch: {
+                    _id: user._id,
+                    role: 'owner'
+                }
+            }
+        });
         if (!team) {
             throw new Error("该团队不存在或者您没有权限解散该团队")
         }
 
-        if (team._id == user._id) {
+        if (String(team._id) === String(user._id)) {
             throw new Error("用户默认团队无法解散")
         }
 
@@ -101,7 +109,7 @@ module.exports = class TeamRouter {
         }
 
         if (membersId.length > 0) {
-            await User.update({ _id: { $in: membersId } }, {
+            await User.updateMany({ _id: { $in: membersId } }, {
                 $pull: {
                     teams: { _id: team._id }
                 }
