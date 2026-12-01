@@ -216,7 +216,7 @@ module.exports = class MiniAppRouter {
             page:body.page
         }
 
-        await app.update({
+        await app.updateOne({
             $push: {
                 downloadCodeImage: downloadCodeInfo
             }
@@ -246,7 +246,7 @@ module.exports = class MiniAppRouter {
         var app = await Miniapp.findOne({ appId: body.appId })
         appInTeamAndUserIsManager(app._id,body.teamId,user._id)
 
-        await app.update({
+        await app.updateOne({
             $pull: {
                 downloadCodeImage: { _id:body.codeId }
             }

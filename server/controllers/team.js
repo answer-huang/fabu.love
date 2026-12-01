@@ -84,12 +84,15 @@ module.exports = class TeamRouter {
     static async dissolveTeam(ctx, next) {
         const { id } = ctx.validatedParams;
         var user = ctx.state.user.data;
-        var team = await Team.findOne({ '_id': id, 'members.username': user.username, 'members.role': 'owner' });
-        if (!team) {
+        var team = mongoose.Types.ObjectId.isValid(id) ? await Team.findOne({ _id: id }) : null;
+        var isOwner = team && Array.isArray(team.members) && team.members.some(
+            m => String(m._id) === String(user._id) && m.role === 'owner'
+        );
+        if (!team || !isOwner) {
             throw new Error("该团队不存在或者您没有权限解散该团队")
         }
 
-        if (team._id == user._id) {
+        if (String(team._id) === String(user._id)) {
             throw new Error("用户默认团队无法解散")
         }
 
@@ -101,11 +104,28 @@ module.exports = class TeamRouter {
         }
 
         if (membersId.length > 0) {
-            await User.update({ _id: { $in: membersId } }, {
-                $pull: {
-                    teams: { _id: team._id }
+            var memberQueryIds = [];
+            for (var mid of membersId) {
+                var midStr = String(mid);
+                memberQueryIds.push(midStr);
+                if (mongoose.Types.ObjectId.isValid(midStr)) {
+                    memberQueryIds.push(new mongoose.Types.ObjectId(midStr));
                 }
-            })
+            }
+            var teamIdStr = String(team._id);
+            var teamQueryIds = [team._id, teamIdStr];
+            if (mongoose.Types.ObjectId.isValid(teamIdStr)) {
+                teamQueryIds.push(new mongoose.Types.ObjectId(teamIdStr));
+            }
+            // 使用原生集合接口避免 Mongoose 将 string 类型的历史/Fawn 写入的 _id 强转成 ObjectId 导致匹配失败
+            await User.collection.updateMany(
+                { _id: { $in: memberQueryIds } },
+                {
+                    $pull: {
+                        teams: { _id: { $in: teamQueryIds } }
+                    }
+                }
+            )
         }
 
         await Team.deleteOne({ _id: team._id })
