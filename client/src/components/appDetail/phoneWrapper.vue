@@ -20,6 +20,14 @@
         <i :class="getPlatformIconClass(this.platformStr)"></i>
         下载安装
       </el-button>
+
+      <!-- 关联应用提示与切换 -->
+      <div class="merged-platform-wrapper" v-if="mergedApp">
+        <button type="button" class="merged-platform-btn" @click="clickSwitchMergedApp">
+          <i :class="getPlatformIconClass(mergedApp.platform)"></i>
+          <span>切换至 {{ getPlatformName(mergedApp.platform) }} 版</span>
+        </button>
+      </div>
     </div>
 </template>
 
@@ -34,6 +42,10 @@
       },
       platformStr: {
         type: String
+      },
+      mergedApp: {
+        type: Object,
+        default: null
       }
     },
     computed: {
@@ -61,6 +73,16 @@
           return 'icon-ic_andr'
         }
       },
+      getPlatformName(platform) {
+        if (platform === 'ios') {
+          return 'iOS'
+        } else if (platform === 'harmony') {
+          return 'HarmonyOS'
+        } else if (platform === 'android') {
+          return 'Android'
+        }
+        return platform || ''
+      },
       getIconUrl() {
         return `${this.axios.defaults.baseURL}${this.appBaseData.icon}`
       },
@@ -71,6 +93,9 @@
       },
       clickDownLoadBtn() {
         this.$emit('clickDownLoadBtn')
+      },
+      clickSwitchMergedApp() {
+        this.$emit('switchMergedApp')
       }
     }
   }
@@ -113,5 +138,33 @@
     font-size: 14px;
     margin-top: 20px;
     border-color: transparent;
+  }
+  .phoneDownLoadWrapper .merged-platform-wrapper {
+    margin-top: 20px;
+    display: flex;
+    justify-content: center;
+
+    .merged-platform-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 18px;
+      border-radius: 20px;
+      background: rgba(100, 119, 242, 0.08);
+      border: 1px solid rgba(100, 119, 242, 0.2);
+      color: #6477F2;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+
+      &:active {
+        background: rgba(100, 119, 242, 0.2);
+      }
+
+      i {
+        font-size: 14px;
+      }
+    }
   }
 </style>
