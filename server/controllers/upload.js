@@ -15,7 +15,7 @@ import config from '../config';
 const Team = require('../model/team');
 const Version = require('../model/version');
 const App = require('../model/app_model');
-const multer = require('koa-multer');
+const multer = require('@koa/multer');
 const fs = require('fs');
 const crypto = require('crypto')
 const path = require('path');
@@ -26,7 +26,17 @@ const unzip = require('unzipper');
 const etl = require('etl');
 const AppInfoParser = require('app-info-parser');
 const { compose, maxBy, filter, get } = require('lodash/fp');
-const text2png = require('text2png');
+let text2png;
+try {
+  text2png = require('text2png');
+} catch (err) {
+  console.warn('text2png unavailable (canvas native module not built), using fallback PNG:', err.message);
+  const FALLBACK_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64'
+  );
+  text2png = () => FALLBACK_PNG;
+}
 const ApkReader = require('adbkit-apkreader');
 
 const { writeFile, readFile, responseWrapper, exec } = require('../helper/util');
@@ -68,7 +78,7 @@ module.exports = class UploadRouter {
   @rpath({ teamId: { type: 'string', required: true } })
   @middlewares([ upload.single('file') ])
   static async upload(ctx, next) {
-    const file = ctx.req.file;
+    const file = ctx.file || ctx.request.file || ctx.req.file;
     const { teamId } = ctx.validatedParams;
     const team = await Team.findById(teamId);
     if ( !team ) {

@@ -14,9 +14,6 @@ import '@imengyu/vue3-context-menu/lib/vue3-context-menu.css'
 import ContextMenu from '@imengyu/vue3-context-menu'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
-// 解决android5.0 上预览界面不显示的问题
-import '@babel/polyfill';
-
 const app = createApp(App).use(router);
 
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {

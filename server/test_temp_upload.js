@@ -15,7 +15,7 @@ import config from '../config';
 const Team = require('../model/team');
 const Version = require('../model/version');
 const App = require('../model/app_model');
-const multer = require('koa-multer');
+const multer = require('@koa/multer');
 const fs = require('fs');
 const crypto = require('crypto')
 const path = require('path');
@@ -24,7 +24,7 @@ const { v4: uuidV4 } = require('uuid');
 const apkParser3 = require('../library/apkparser/apkparser');
 const unzip = require('unzipper');
 const etl = require('etl');
-const mkdirp = require('mkdirp');
+const { mkdirp } = require('mkdirp');
 const AppInfoParser = require('app-info-parser');
 const { compose, maxBy, filter, get } = require('lodash/fp');
 const text2png = require('text2png');
@@ -69,7 +69,7 @@ module.exports = class UploadRouter {
   @rpath({ teamId: { type: 'string', required: true } })
   @middlewares([ upload.single('file') ])
   static async upload(ctx, next) {
-    const file = ctx.req.file;
+    const file = ctx.file || ctx.request.file || ctx.req.file;
     const { teamId } = ctx.validatedParams;
     const team = await Team.findById(teamId);
     if ( !team ) {
