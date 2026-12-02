@@ -1,5 +1,4 @@
 const mongoose = require('mongoose')
-const Fawn = require("fawn");
 import config from '../config';
 
 let dbUrl = `mongodb://${ config.dbHost }:${ config.dbPort }/${ config.dbName }`;
@@ -19,6 +18,5 @@ mongoose
   .on('disconnected', function () {
     console.log('Mongoose connection disconnected')
   })
-Fawn.init(dbUrl);
 
 module.exports = mongoose

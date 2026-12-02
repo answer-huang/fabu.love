@@ -5,7 +5,6 @@ import { User, userSchema } from "../model/user";
 import Team from "../model/team"
 import { responseWrapper } from "../helper/util";
 import bcrypt from "bcrypt"
-import Fawn from "fawn"
 import Mail from '../helper/mail'
 import config from '../config'
 import Ldap from '../helper/ldap'
@@ -95,11 +94,8 @@ module.exports = class AuthRouter {
                     name: team.name,
                     role: "owner"
                 }]
-                var task = Fawn.Task();
-                var result = await task
-                    .save(team)
-                    .save(newUser)
-                    .run({ useMongoose: true });
+                await team.save();
+                await newUser.save();
             }
         }
 
@@ -152,11 +148,8 @@ module.exports = class AuthRouter {
                 name: team.name,
                 role: "owner"
             }]
-            var task = Fawn.Task();
-            var result = await task
-                .save(team)
-                .save(newUser)
-                .run({ useMongoose: true });
+            await team.save();
+            await newUser.save();
 
             ctx.body = responseWrapper(newUser)
         } else {

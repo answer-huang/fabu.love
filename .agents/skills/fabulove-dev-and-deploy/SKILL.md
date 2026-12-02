@@ -22,12 +22,8 @@ When starting the project locally, always start **MongoDB**, **Backend (`server`
    - Ensure upload directories exist: `mkdir -p docker/upload/temp docker/upload/upload`
    - Install dependencies if missing:
      ```bash
-     cd server
-     npm install --ignore-scripts --no-package-lock
-     npx @mapbox/node-pre-gyp install --directory node_modules/bcrypt --update-binary
-     npm install mkdirp@1.0.4 --no-save --ignore-scripts --no-package-lock
+     cd server && npm install --no-package-lock
      ```
-   - On Node.js >= 22/26, ensure `server/node_modules/babel-cli/lib/_babel-node.js` polyfills removed `util.isUndefined` and `util.isNull`, `server/node_modules/text2png/index.js` falls back to a valid 1x1 PNG buffer if `canvas` is not built, and `server/node_modules/fawn/index.js` delegates `Task().save/update/remove/run` directly to Mongoose 8 models.
    - Start backend server:
      ```bash
      cd server && npm start

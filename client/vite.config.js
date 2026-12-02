@@ -5,13 +5,11 @@ import vueJsx from '@vitejs/plugin-vue-jsx'
 // import { loadEnv } from 'vite';
 
 export default ({ command, mode }) => {
-  let rollupOptions = {};
-
   let optimizeDeps = {};
 
   let alias = {
-    '@': path.resolve(__dirname, './src'),
-    'Components': path.resolve(__dirname, './src/components'),
+    '@': path.resolve(import.meta.dirname, './src'),
+    'Components': path.resolve(import.meta.dirname, './src/components'),
   };
 
   let proxy = {
@@ -33,8 +31,6 @@ export default ({ command, mode }) => {
   //   'process.env.FABU_BASE_URL': `"${ env.VITE_BASE_URL }"`,
   // };
 
-  let esbuild = {};
-
   return {
     // base: env.VITE_BASE_URL, // index.html文件所在位置
     root: './', // js导入的资源路径，src
@@ -53,10 +49,8 @@ export default ({ command, mode }) => {
       manifest: false, // 是否产出manifest.json
       sourcemap: false, // 是否产出sourcemap.json
       outDir: 'dist', // 产出目录
-      rollupOptions,
       chunkSizeWarningLimit: 1000,
     },
-    esbuild,
     optimizeDeps,
     plugins: [
       vue({

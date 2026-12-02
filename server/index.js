@@ -3,7 +3,7 @@ import router from './controller';
 import config from './config';
 
 const Koa = require('koa')
-const bodyParser = require('koa-bodyparser')
+const { bodyParser } = require('@koa/bodyparser')
     // 导入controller middleware:
 const rest = require('./helper/rest')
 const serve = require('koa-static');

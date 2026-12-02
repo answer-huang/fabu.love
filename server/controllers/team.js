@@ -13,7 +13,6 @@ import { User, userSchema } from "../model/user";
 import Message from "../model/message";
 import Team from "../model/team";
 import { responseWrapper } from "../helper/util";
-import Fawn from "fawn";
 import mongoose from "mongoose";
 import validator from "../helper/validator";
 import Mail from "../helper/mail"
@@ -52,22 +51,19 @@ module.exports = class TeamRouter {
             role: "owner"
         }]
 
-        var task = Fawn.Task();
-        var result = await task
-            .save(team)
-            .update(User, {
-                _id: user._id
-            }, {
-                $push: {
-                    teams: {
-                        _id: team._id,
-                        name: team.name,
-                        icon: team.icon,
-                        role: "owner"
-                    }
+        await team.save();
+        await User.updateOne({
+            _id: user._id
+        }, {
+            $push: {
+                teams: {
+                    _id: team._id,
+                    name: team.name,
+                    icon: team.icon,
+                    role: "owner"
                 }
-            })
-            .run({ useMongoose: true });
+            }
+        });
 
         ctx.body = responseWrapper(true, "团队创建成功", team)
     }
@@ -249,22 +245,19 @@ module.exports = class TeamRouter {
             return
         }
 
-        var task = Fawn.Task();
-        var result = await task
-            .update(Team, { _id: teamId }, {
-                $addToSet: { members: { $each: teamList } }
-            })
-            .update(User, { email: { $in: emailList } }, {
-                $push: {
-                    teams: {
-                        _id: teamId,
-                        name: team.name,
-                        icon: team.icon,
-                        role: body.role
-                    }
+        await Team.updateOne({ _id: teamId }, {
+            $addToSet: { members: { $each: teamList } }
+        });
+        await User.updateMany({ email: { $in: emailList } }, {
+            $push: {
+                teams: {
+                    _id: teamId,
+                    name: team.name,
+                    icon: team.icon,
+                    role: body.role
                 }
-            })
-            .run({ useMongoose: true });
+            }
+        });
 
 
         for (var u of userList) {
@@ -313,18 +306,16 @@ module.exports = class TeamRouter {
         if (!team) {
             throw new Error("团队不存在或该用户没有权限删除用户")
         }
-        var task = Fawn.Task();
-        var result = await task
-            .update(team, { $pull: { members: { _id: userId } } })
-            .update(User, {
-                _id: userId
-            }, {
-                $pull: {
-                    teams: {
-                        _id: team._id,
-                    }
+        await Team.updateOne({ _id: team._id }, { $pull: { members: { _id: userId } } });
+        await User.updateOne({
+            _id: userId
+        }, {
+            $pull: {
+                teams: {
+                    _id: team._id,
                 }
-            }).run({ useMongoose: true });
+            }
+        });
         ctx.body = responseWrapper(true, "请求成功")
     }
 
